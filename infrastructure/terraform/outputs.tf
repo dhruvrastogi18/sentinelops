@@ -1,19 +1,14 @@
-output "project_name" {
-  description = "Project name"
-  value       = local.project_name
+output "resource_group_name" {
+  description = "Name of the Azure Resource Group"
+  value       = azurerm_resource_group.main.name
 }
 
-output "environment" {
-  description = "Current environment"
-  value       = local.environment
+output "resource_group_location" {
+  description = "Azure region of the Resource Group"
+  value       = azurerm_resource_group.main.location
 }
 
-output "location" {
-  description = "Target Azure region"
-  value       = local.location
-}
-
-output "common_tags" {
-  description = "Common resource tags"
-  value       = local.common_tags
+output "resource_group_id" {
+  description = "Resource Group resource ID"
+  value       = azurerm_resource_group.main.id
 }
