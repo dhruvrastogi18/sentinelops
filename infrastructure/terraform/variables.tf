@@ -13,7 +13,7 @@ variable "environment" {
 variable "location" {
   description = "Azure deployment region"
   type        = string
-  default     = "northeurope"
+  default     = "belgiumcentral"
 }
 
 variable "subscription_id" {
