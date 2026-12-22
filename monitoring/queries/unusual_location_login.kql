@@ -1,0 +1,39 @@
+
+// SentinelOps Detection 002
+// Successful login from a previously unseen location
+
+let BaselinePeriod = 7d;
+let DetectionPeriod = 24h;
+
+let HistoricalLocations =
+    SentinelOps_CL
+    | where TimeGenerated between (
+        ago(BaselinePeriod + DetectionPeriod) .. ago(DetectionPeriod)
+    )
+    | where EventType_s == "LOGIN_SUCCESS"
+    | summarize KnownLocations = make_set(Location_s)
+        by Username_s;
+
+let RecentSuccessfulLogins =
+    SentinelOps_CL
+    | where TimeGenerated >= ago(DetectionPeriod)
+    | where EventType_s == "LOGIN_SUCCESS"
+    | project
+        TimeGenerated,
+        Username_s,
+        Location_s,
+        SourceIP_s,
+        EventId_s;
+
+RecentSuccessfulLogins
+| join kind=leftouter HistoricalLocations on Username_s
+| where isnotempty(KnownLocations)
+| where not(set_has_element(KnownLocations, Location_s))
+| project
+    TimeGenerated,
+    Username = Username_s,
+    Location = Location_s,
+    SourceIP = SourceIP_s,
+    EventId = EventId_s,
+    KnownLocations
+| order by TimeGenerated desc

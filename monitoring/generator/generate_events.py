@@ -4,7 +4,7 @@ import json
 import random
 import uuid
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 
 
@@ -38,7 +38,6 @@ UNUSUAL_LOCATIONS = [
     "Netherlands",
 ]
 
-# Fixed reference time keeps generated data reproducible.
 DEFAULT_START_TIME = "2026-01-01T00:00:00+00:00"
 
 
@@ -55,6 +54,7 @@ def create_event(
     location,
     timestamp,
     scenario_id,
+    scenario_type,
     status,
     severity,
 ):
@@ -70,6 +70,7 @@ def create_event(
         "status": status,
         "severity": severity,
         "scenario_id": scenario_id,
+        "scenario_type": scenario_type,
     }
 
 
@@ -84,14 +85,19 @@ def generate_normal_activity(rng, count, start_time):
         events.append(
             create_event(
                 rng=rng,
-                event_type="LOGIN_SUCCESS" if is_success else "LOGIN_FAILURE",
+                event_type=(
+                    "LOGIN_SUCCESS" if is_success
+                    else "LOGIN_FAILURE"
+                ),
                 username=rng.choice(USERS),
                 source_ip=rng.choice(NORMAL_IPS),
                 location=rng.choice(NORMAL_LOCATIONS),
-                timestamp=start_time + timedelta(
-                    seconds=rng.randint(0, 86400)
+                timestamp=start_time - timedelta(
+                    days=rng.randint(1, 7),
+                    seconds=rng.randint(0, 86400),
                 ),
                 scenario_id=create_id(rng),
+                scenario_type="normal_activity",
                 status="Success" if is_success else "Failure",
                 severity="Low",
             )
@@ -117,8 +123,11 @@ def generate_brute_force(rng, start_time):
                 username=username,
                 source_ip=source_ip,
                 location=location,
-                timestamp=start_time + timedelta(seconds=attempt * 30),
+                timestamp=start_time + timedelta(
+                    seconds=attempt * 30
+                ),
                 scenario_id=scenario_id,
+                scenario_type="brute_force",
                 status="Failure",
                 severity="Medium",
             )
@@ -144,8 +153,11 @@ def generate_compromised_account(rng, start_time):
                 username=username,
                 source_ip=source_ip,
                 location=location,
-                timestamp=start_time + timedelta(minutes=attempt),
+                timestamp=start_time + timedelta(
+                    minutes=attempt
+                ),
                 scenario_id=scenario_id,
+                scenario_type="compromised_account",
                 status="Failure",
                 severity="Medium",
             )
@@ -160,6 +172,7 @@ def generate_compromised_account(rng, start_time):
             location=location,
             timestamp=start_time + timedelta(minutes=5),
             scenario_id=scenario_id,
+            scenario_type="compromised_account",
             status="Success",
             severity="High",
         )
@@ -176,12 +189,13 @@ def generate_unusual_location(rng, start_time):
     return [
         create_event(
             rng=rng,
-            event_type="UNUSUAL_LOCATION_LOGIN",
+            event_type="LOGIN_SUCCESS",
             username=rng.choice(USERS),
             source_ip=rng.choice(SUSPICIOUS_IPS),
             location=rng.choice(UNUSUAL_LOCATIONS),
             timestamp=start_time,
             scenario_id=scenario_id,
+            scenario_type="unusual_location",
             status="Success",
             severity="Medium",
         )
@@ -204,6 +218,7 @@ def generate_privilege_escalation(rng, start_time):
             location="Ireland",
             timestamp=start_time,
             scenario_id=scenario_id,
+            scenario_type="privilege_escalation",
             status="Success",
             severity="High",
         )
@@ -211,7 +226,7 @@ def generate_privilege_escalation(rng, start_time):
 
 
 def generate_events(number_of_events=100, seed=42, start_time=None):
-    """Generate repeatable events without partial attack scenarios."""
+    """Generate repeatable normal activity and complete security scenarios."""
 
     if number_of_events < 1:
         raise ValueError("number_of_events must be at least 1")
@@ -225,6 +240,21 @@ def generate_events(number_of_events=100, seed=42, start_time=None):
     if reference_time.tzinfo is None:
         raise ValueError("start_time must include a timezone.")
 
+    events = []
+
+    # Reserve half the dataset for normal baseline activity.
+    baseline_count = number_of_events // 2
+
+    events.extend(
+        generate_normal_activity(
+            rng,
+            baseline_count,
+            reference_time,
+        )
+    )
+
+    remaining = number_of_events - len(events)
+
     scenario_generators = [
         generate_brute_force,
         generate_compromised_account,
@@ -232,21 +262,20 @@ def generate_events(number_of_events=100, seed=42, start_time=None):
         generate_privilege_escalation,
     ]
 
-    events = []
-
-    # Generate complete scenarios while they fit.
-    while len(events) + 5 <= number_of_events:
+    # Add complete scenarios while at least five event slots remain.
+    while remaining >= 5:
         generator = rng.choice(scenario_generators)
 
         scenario_start = reference_time + timedelta(
             seconds=rng.randint(0, 86400)
         )
 
-        events.extend(generator(rng, scenario_start))
+        scenario_events = generator(rng, scenario_start)
 
-    # Fill remaining slots with independent normal activity.
-    remaining = number_of_events - len(events)
+        events.extend(scenario_events)
+        remaining -= len(scenario_events)
 
+    # Fill any remaining slots with normal activity.
     if remaining:
         events.extend(
             generate_normal_activity(
@@ -267,6 +296,7 @@ def save_events(events):
     output_directory = (
         Path(__file__).resolve().parent.parent / "sample-data"
     )
+
     output_directory.mkdir(parents=True, exist_ok=True)
 
     output_file = output_directory / "security_events.json"
@@ -322,6 +352,10 @@ def main():
         event["event_type"] for event in events
     )
 
+    scenario_distribution = Counter(
+        event["scenario_type"] for event in events
+    )
+
     print(f"Generated {len(events)} synthetic security events.")
     print(f"Random seed: {args.seed}")
     print(f"Reference time: {args.start_time}")
@@ -334,6 +368,13 @@ def main():
 
     for event_type, count in sorted(distribution.items()):
         print(f"{event_type}: {count}")
+
+    print("\nScenario distribution:")
+
+    for scenario_type, count in sorted(
+        scenario_distribution.items()
+    ):
+        print(f"{scenario_type}: {count}")
 
     print(f"\nOutput saved to: {output_file}")
 
