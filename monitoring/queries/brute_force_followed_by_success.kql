@@ -1,0 +1,46 @@
+
+// SentinelOps Detection 001
+// Brute-force login attempts followed by successful authentication
+
+let DetectionWindow = 15m;
+let FailureThreshold = 4;
+let LookbackPeriod = 24h;
+
+let FailedLogins =
+    SentinelOps_CL
+    | where TimeGenerated >= ago(LookbackPeriod)
+    | where EventType_s == "LOGIN_FAILURE"
+    | project
+        Username_s,
+        SourceIP_s,
+        FailureTime = TimeGenerated,
+        FailureEventId = EventId_g;
+
+let SuccessfulLogins =
+    SentinelOps_CL
+    | where TimeGenerated >= ago(LookbackPeriod)
+    | where EventType_s == "LOGIN_SUCCESS"
+    | project
+        Username_s,
+        SourceIP_s,
+        SuccessTime = TimeGenerated,
+        SuccessEventId = EventId_g;
+
+SuccessfulLogins
+| join kind=inner FailedLogins on Username_s, SourceIP_s
+| where FailureTime between (SuccessTime - DetectionWindow .. SuccessTime)
+| summarize
+    FailedAttempts = count(),
+    FirstFailure = min(FailureTime),
+    LastFailure = max(FailureTime)
+    by Username_s, SourceIP_s, SuccessTime, SuccessEventId
+| where FailedAttempts >= FailureThreshold
+| project
+    SuccessTime,
+    Username = Username_s,
+    SourceIP = SourceIP_s,
+    FailedAttempts,
+    FirstFailure,
+    LastFailure,
+    SuccessEventId
+| order by SuccessTime desc
