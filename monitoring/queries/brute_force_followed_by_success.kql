@@ -1,36 +1,40 @@
 
 // SentinelOps Detection 001
 // Brute-force login attempts followed by successful authentication
+// Deduplicate repeated ingestion records before detection.
 
 let DetectionWindow = 15m;
 let FailureThreshold = 4;
-let LookbackPeriod = 24h;
+let LookbackPeriod = 7d;
+
+let Events =
+    SentinelOps_CL
+    | summarize arg_max(ingestion_time(), *) by EventId_s
+    | where TimeGenerated >= ago(LookbackPeriod);
 
 let FailedLogins =
-    SentinelOps_CL
-    | where TimeGenerated >= ago(LookbackPeriod)
+    Events
     | where EventType_s == "LOGIN_FAILURE"
     | project
         Username_s,
         SourceIP_s,
         FailureTime = TimeGenerated,
-        FailureEventId = EventId_g;
+        FailureEventId = EventId_s;
 
 let SuccessfulLogins =
-    SentinelOps_CL
-    | where TimeGenerated >= ago(LookbackPeriod)
+    Events
     | where EventType_s == "LOGIN_SUCCESS"
     | project
         Username_s,
         SourceIP_s,
         SuccessTime = TimeGenerated,
-        SuccessEventId = EventId_g;
+        SuccessEventId = EventId_s;
 
 SuccessfulLogins
 | join kind=inner FailedLogins on Username_s, SourceIP_s
 | where FailureTime between (SuccessTime - DetectionWindow .. SuccessTime)
 | summarize
-    FailedAttempts = count(),
+    FailedAttempts = dcount(FailureEventId),
     FirstFailure = min(FailureTime),
     LastFailure = max(FailureTime)
     by Username_s, SourceIP_s, SuccessTime, SuccessEventId
