@@ -1,0 +1,26 @@
+
+// SentinelOps Detection 003
+// Successful privilege escalation events
+// Deduplicates repeated ingestion records.
+// Uses original event timestamps.
+
+let LookbackPeriod = 30d;
+
+let Events =
+    SentinelOps_CL
+    | summarize arg_max(ingestion_time(), *) by EventId_s
+    | where isnotnull(EventTimestamp_t)
+    | where EventTimestamp_t >= ago(LookbackPeriod);
+
+Events
+| where EventType_s == "PRIVILEGE_ESCALATION"
+| where Status_s == "Success"
+| project
+    EventTimestamp_t,
+    Username = Username_s,
+    SourceIP = SourceIP_s,
+    Location = Location_s,
+    Severity = Severity_s,
+    EventId = EventId_s,
+    ScenarioId = ScenarioId_s
+| order by EventTimestamp_t desc

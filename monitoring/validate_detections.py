@@ -9,6 +9,9 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from monitoring.detection import detect_brute_force_followed_by_success
 from monitoring.detection_unusual_location import detect_unusual_location
+from monitoring.detection_privilege_escalation import (
+    detect_privilege_escalation,
+)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +22,7 @@ EXPECTED_EVENTS = 100
 EXPECTED_UNIQUE_IDS = 100
 EXPECTED_BRUTE_FORCE = 5
 EXPECTED_UNUSUAL_LOCATIONS = 11
+EXPECTED_PRIVILEGE_ESCALATIONS = 4
 
 
 def validate():
@@ -55,6 +59,8 @@ def validate():
         reference_time=reference_time,
     )
 
+    privilege_escalations = detect_privilege_escalation(events)
+
     # Run regression checks.
     checks = [
         ("Event count", len(events), EXPECTED_EVENTS),
@@ -64,6 +70,12 @@ def validate():
             "Unusual-location detections",
             len(unusual_location),
             EXPECTED_UNUSUAL_LOCATIONS,
+        ),
+
+        (
+            "Privilege escalation detections",
+            len(privilege_escalations),
+            EXPECTED_PRIVILEGE_ESCALATIONS,
         ),
     ]
 
