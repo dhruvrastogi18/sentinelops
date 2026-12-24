@@ -68,6 +68,7 @@ class TestSecurityEventGenerator(unittest.TestCase):
                 msg=f"Incomplete or unexpected scenario: {event_types}",
             )
 
+    
     def test_attack_events_share_user_and_ip(self):
         scenarios = defaultdict(list)
 
@@ -75,16 +76,37 @@ class TestSecurityEventGenerator(unittest.TestCase):
             scenarios[event["scenario_id"]].append(event)
 
         for scenario_events in scenarios.values():
-            if len(scenario_events) > 1:
-                usernames = {
-                    event["username"] for event in scenario_events
-                }
-                source_ips = {
-                    event["source_ip"] for event in scenario_events
-                }
+            if len(scenario_events) <= 1:
+                continue
 
-                self.assertEqual(len(usernames), 1)
-                self.assertEqual(len(source_ips), 1)
+            usernames = {
+                event["username"] for event in scenario_events
+            }
+            source_ips = {
+                event["source_ip"] for event in scenario_events
+            }
+
+            scenario_type = scenario_events[0]["scenario_type"]
+
+            self.assertEqual(
+                len(source_ips),
+                1,
+                msg=f"{scenario_type} should use one source IP",
+            )
+
+            if scenario_type == "password_spraying":
+                self.assertEqual(
+                    len(usernames),
+                    5,
+                    msg="Password spraying should target five accounts",
+                )
+            else:
+                self.assertEqual(
+                    len(usernames),
+                    1,
+                    msg=f"{scenario_type} should target one account",
+                )
+
 
 
 if __name__ == "__main__":

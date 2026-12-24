@@ -13,16 +13,22 @@ from monitoring.detection_privilege_escalation import (
     detect_privilege_escalation,
 )
 
+from monitoring.detection_password_spraying import (
+    detect_password_spraying,
+)
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
 EVENTS_FILE = PROJECT_ROOT / "monitoring" / "sample-data" / "security_events.json"
 
-# Expected results for the committed deterministic sample dataset.
+
+# Expected results for the current deterministic sample dataset.
 EXPECTED_EVENTS = 100
 EXPECTED_UNIQUE_IDS = 100
-EXPECTED_BRUTE_FORCE = 5
-EXPECTED_UNUSUAL_LOCATIONS = 11
-EXPECTED_PRIVILEGE_ESCALATIONS = 4
+EXPECTED_BRUTE_FORCE = 4
+EXPECTED_UNUSUAL_LOCATIONS = 9
+EXPECTED_PRIVILEGE_ESCALATIONS = 6
+EXPECTED_PASSWORD_SPRAYING = 1
 
 
 def validate():
@@ -60,6 +66,19 @@ def validate():
     )
 
     privilege_escalations = detect_privilege_escalation(events)
+    password_spraying = detect_password_spraying(events)
+
+    print(
+        f"\nPassword-spraying detections: "
+        f"{len(password_spraying)}"
+    )
+
+    for detection in password_spraying:
+        print(
+            f"  Source IP: {detection['source_ip']}, "
+            f"Targeted accounts: {detection['targeted_accounts']}, "
+            f"Failed attempts: {len(detection['event_ids'])}"
+        )
 
     # Run regression checks.
     checks = [
@@ -76,6 +95,12 @@ def validate():
             "Privilege escalation detections",
             len(privilege_escalations),
             EXPECTED_PRIVILEGE_ESCALATIONS,
+        ),
+
+        (
+            "Password-spraying detections",
+            len(password_spraying),
+            EXPECTED_PASSWORD_SPRAYING,
         ),
     ]
 

@@ -136,6 +136,38 @@ def generate_brute_force(rng, start_time):
     return events
 
 
+def generate_password_spraying(rng, start_time):
+    """Generate failed login attempts against multiple accounts."""
+
+    events = []
+    scenario_id = create_id(rng)
+    source_ip = rng.choice(SUSPICIOUS_IPS)
+    location = rng.choice(UNUSUAL_LOCATIONS)
+
+    # Target every available user from the same source IP.
+    targeted_users = rng.sample(USERS, k=len(USERS))
+
+    for attempt, username in enumerate(targeted_users):
+        events.append(
+            create_event(
+                rng=rng,
+                event_type="LOGIN_FAILURE",
+                username=username,
+                source_ip=source_ip,
+                location=location,
+                timestamp=start_time + timedelta(
+                    seconds=attempt * 30
+                ),
+                scenario_id=scenario_id,
+                scenario_type="password_spraying",
+                status="Failure",
+                severity="Medium",
+            )
+        )
+
+    return events
+
+
 def generate_compromised_account(rng, start_time):
     """Generate four failures followed by a successful login."""
 
@@ -257,6 +289,7 @@ def generate_events(number_of_events=100, seed=42, start_time=None):
 
     scenario_generators = [
         generate_brute_force,
+        generate_password_spraying,
         generate_compromised_account,
         generate_unusual_location,
         generate_privilege_escalation,
