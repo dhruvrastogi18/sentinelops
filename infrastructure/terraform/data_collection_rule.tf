@@ -12,7 +12,7 @@ resource "azapi_resource" "sentinelops_dcr" {
       streamDeclarations = {
         "Custom-SentinelOps" = {
           columns = [
-            { name = "timestamp", type = "string" },
+            { name = "timestamp", type = "datetime" },
             { name = "event_id", type = "string" },
             { name = "event_type", type = "string" },
             { name = "username", type = "string" },
@@ -42,9 +42,9 @@ resource "azapi_resource" "sentinelops_dcr" {
 
           transformKql = join(" ", [
             "source",
-            "| extend TimeGenerated = todatetime(timestamp)",
             "| project",
-            "TimeGenerated,",
+            "TimeGenerated = now(),",
+            "EventTimestamp_t = todatetime(['timestamp']),",
             "EventId_s = tostring(event_id),",
             "EventType_s = tostring(event_type),",
             "Username_s = tostring(username),",

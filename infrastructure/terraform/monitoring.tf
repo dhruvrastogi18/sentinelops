@@ -73,4 +73,9 @@ resource "azurerm_log_analytics_workspace_table_custom_log" "security_events" {
     name = "ScenarioType_s"
     type = "string"
   }
+
+  column {
+    name = "EventTimestamp_t"
+    type = "dateTime"
+  }
 }
